@@ -87,7 +87,27 @@ class CppRunnerProvider {
                 padding: 16px;
                 line-height: 1.5;
             }
-            
+            .save-status {
+    transition: color 0.3s ease;
+}
+
+            .stat-item {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                transition: all 0.3s ease;
+            }
+
+            /* 运行按钮的保存状态提示 */
+            .btn-saving {
+                background: var(--warning-color) !important;
+                border-color: var(--warning-color) !important;
+            }
+
+            .btn-saving:hover {
+                background: var(--warning-color) !important;
+                opacity: 0.8;
+            }
             .container {
                 max-width: 100%;
             }
@@ -392,15 +412,19 @@ class CppRunnerProvider {
             <div class="status-bar">
                 <div class="status-indicator">
                     <div id="statusDot" class="status-dot ready"></div>
-                    <span id="statusMessage" class="status-message">准备就绪</span>
-                </div>
-                <div class="stats">
-                    <div class="stat-item">
-                        <span>📝</span>
-                        <span id="lineCount">0 行</span>
+                        <span id="statusMessage" class="status-message">准备就绪</span>
                     </div>
-                    <div class="stat-item">
-                        <span>⏱️</span>
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span>💾</span>
+                            <span id="saveStatus">已保存</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>📝</span>
+                            <span id="lineCount">0 行</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>⏱️</span>
                         <span id="timeInfo">-</span>
                     </div>
                 </div>
@@ -422,15 +446,24 @@ class CppRunnerProvider {
                     statusMessage: document.getElementById('statusMessage'),
                     fileInfo: document.getElementById('fileInfo'),
                     lineCount: document.getElementById('lineCount'),
-                    timeInfo: document.getElementById('timeInfo')
+                    timeInfo: document.getElementById('timeInfo'),
+                    saveStatus: document.getElementById('saveStatus')
                 };
                 
                 let startTime = 0;
+                let isSaved = true;
                 
                 // 更新状态
                 function updateStatus(status, message) {
                     elements.statusDot.className = 'status-dot ' + status;
                     elements.statusMessage.textContent = message;
+                }
+                
+                // 更新保存状态
+                function updateSaveStatus(saved) {
+                    isSaved = saved;
+                    elements.saveStatus.textContent = saved ? '已保存' : '未保存';
+                    elements.saveStatus.style.color = saved ? 'var(--success-color)' : 'var(--warning-color)';
                 }
                 
                 // 更新统计信息
@@ -446,7 +479,8 @@ class CppRunnerProvider {
                     startTime = Date.now();
                     
                     updateStats();
-                    updateStatus('compiling', '正在编译...');
+                    updateStatus('compiling', '正在保存文件...');
+                    updateSaveStatus(false); // 先标记为未保存，等待保存完成
                     
                     vscode.postMessage({
                         type: 'runCode',
@@ -467,7 +501,7 @@ class CppRunnerProvider {
                 elements.helpButton.addEventListener('click', () => {
                     vscode.postMessage({
                         type: 'showInfo',
-                        message: '使用说明：\\n1. 打开一个.cpp文件\\n2. 在输入框中输入数据\\n3. 点击运行或按Ctrl+Enter\\n4. 查看输出结果'
+                        message: '使用说明：\\n• 打开一个.cpp文件\\n• 在输入框中输入数据\\n• 点击运行或按Ctrl+Enter\\n• 运行前会自动保存文件\\n• 查看输出结果'
                     });
                 });
                 
@@ -480,6 +514,7 @@ class CppRunnerProvider {
                             elements.outputDiv.textContent = message.content;
                             elements.runButton.disabled = false;
                             updateStatus('ready', '运行完成');
+                            updateSaveStatus(true); // 运行完成，文件已保存
                             const timeTaken = Date.now() - startTime;
                             elements.timeInfo.textContent = timeTaken + 'ms';
                             break;
@@ -488,11 +523,15 @@ class CppRunnerProvider {
                             elements.outputDiv.textContent = message.content;
                             elements.runButton.disabled = false;
                             updateStatus('error', '运行失败');
+                            updateSaveStatus(true); // 即使运行失败，文件也已保存
                             const errorTime = Date.now() - startTime;
                             elements.timeInfo.textContent = errorTime + 'ms';
                             break;
                             
                         case 'status':
+                            if (message.message.includes('保存')) {
+                                updateSaveStatus(true); // 文件保存成功
+                            }
                             if (message.message === '正在运行...') {
                                 updateStatus('running', '正在运行...');
                             }
@@ -500,6 +539,8 @@ class CppRunnerProvider {
                             
                         case 'fileInfo':
                             elements.fileInfo.textContent = message.fileName || '未选择文件';
+                            // 重置保存状态
+                            updateSaveStatus(true);
                             break;
                             
                         case 'showInfo':
@@ -522,6 +563,7 @@ class CppRunnerProvider {
                 // 初始化
                 updateStats();
                 updateStatus('ready', '准备就绪');
+                updateSaveStatus(true);
                 
                 // 请求文件信息
                 vscode.postMessage({ type: 'getFileInfo' });
@@ -533,6 +575,9 @@ class CppRunnerProvider {
     }
 
     async runCppCode(customInput = '') {
+        // 更新文件信息显示
+        this.sendFileInfo();
+
         if (!this._view) {
             vscode.window.showErrorMessage('C++ Runner视图未初始化');
             return;
@@ -549,12 +594,27 @@ class CppRunnerProvider {
             vscode.window.showErrorMessage('当前文件不是C++文件');
             return;
         }
-        this.sendFileInfo();
+
+        // 保存文件
+        try {
+            await document.save();
+            this._view.webview.postMessage({
+                type: 'status',
+                message: '文件已保存，正在编译...'
+            });
+        } catch (saveError) {
+            vscode.window.showErrorMessage('保存文件失败: ' + saveError.message);
+            this._view.webview.postMessage({
+                type: 'status',
+                message: '保存失败'
+            });
+            return;
+        }
+
         const filePath = document.fileName;
         const fileName = path.basename(filePath, '.cpp');
         const tempDir = os.tmpdir();
 
-        // 修复：使用let而不是const
         let executablePath = path.join(tempDir, `${fileName}_runner`);
 
         if (os.platform() === 'win32') {
@@ -562,12 +622,6 @@ class CppRunnerProvider {
         }
 
         try {
-            // 更新状态
-            this._view.webview.postMessage({
-                type: 'status',
-                message: '正在编译...'
-            });
-
             // 编译C++代码
             await this.compileCpp(filePath, executablePath);
 
