@@ -1,0 +1,60 @@
+{
+  "name": "cpp-runner",
+  "displayName": "C++ Runner",
+  "description": "Run C++ code with custom input and view output",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:cppRunnerView",
+    "onCommand:cpp-runner.runCode"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cpp-runner",
+          "title": "C++ Runner",
+          "icon": "media/runner.svg"
+        }
+      ]
+    },
+    "views": {
+      "cpp-runner": [
+        {
+          "id": "cppRunnerView",
+          "name": "C++ Runner",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "cpp-runner.runCode",
+        "title": "Run C++ Code",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "cpp-runner.runCode",
+          "when": "view == cppRunnerView",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "echo No compilation needed"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.60.0"
+  }
+}
