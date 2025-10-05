@@ -9,6 +9,10 @@ class CppRunnerProvider {
         this._extensionUri = extensionUri;
         this._view = null;
         this._outputChannel = vscode.window.createOutputChannel('C++ Runner');
+
+        // 超时配置（毫秒）
+        this._timeout = 10000; // 默认10秒超时
+        this._currentProcess = null; // 当前运行的进程
     }
 
     resolveWebviewView(webviewView, context, _token) {
@@ -24,7 +28,18 @@ class CppRunnerProvider {
         webviewView.webview.onDidReceiveMessage(data => {
             switch (data.type) {
                 case 'runCode':
+                    if (data.timeout) {
+                        this._timeout = data.timeout;
+                    }
                     this.runCppCode(data.input);
+                    break;
+                case 'stopRun':
+                    if (this.stopCurrentRun()) {
+                        this._view.webview.postMessage({
+                            type: 'runStopped'
+                        });
+                        vscode.window.showInformationMessage('运行已停止');
+                    }
                     break;
                 case 'showError':
                     vscode.window.showErrorMessage(data.message);
@@ -86,36 +101,19 @@ class CppRunnerProvider {
                 color: var(--text-primary);
                 padding: 16px;
                 line-height: 1.5;
+                min-width: 300px;
             }
-            .save-status {
-    transition: color 0.3s ease;
-}
-
-            .stat-item {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                transition: all 0.3s ease;
-            }
-
-            /* 运行按钮的保存状态提示 */
-            .btn-saving {
-                background: var(--warning-color) !important;
-                border-color: var(--warning-color) !important;
-            }
-
-            .btn-saving:hover {
-                background: var(--warning-color) !important;
-                opacity: 0.8;
-            }
+            
             .container {
                 max-width: 100%;
             }
             
             .header {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
+                gap: 12px;
                 margin-bottom: 20px;
                 padding-bottom: 12px;
                 border-bottom: 1px solid var(--border-color);
@@ -127,10 +125,19 @@ class CppRunnerProvider {
                 gap: 8px;
                 font-size: 16px;
                 font-weight: 600;
+                min-width: fit-content;
             }
             
             .title-icon {
                 color: var(--primary-color);
+            }
+            
+            .file-info {
+                color: var(--text-secondary);
+                font-size: 12px;
+                text-align: right;
+                min-width: 120px;
+                flex: 1;
             }
             
             .card {
@@ -194,10 +201,20 @@ class CppRunnerProvider {
                 box-shadow: 0 0 0 2px var(--primary-color)20;
             }
             
+            /* 响应式控制栏 */
             .controls {
                 display: flex;
+                flex-wrap: wrap;
                 gap: 8px;
                 margin: 16px 0;
+                align-items: center;
+            }
+            
+            .control-group {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
             }
             
             .btn {
@@ -214,6 +231,8 @@ class CppRunnerProvider {
                 background: var(--bg-secondary);
                 color: var(--text-primary);
                 border: 1px solid var(--border-color);
+                white-space: nowrap;
+                min-height: 36px;
             }
             
             .btn:hover {
@@ -267,12 +286,15 @@ class CppRunnerProvider {
                 font-style: italic;
             }
             
+            /* 响应式状态栏 */
             .status-bar {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
+                gap: 12px;
                 margin-top: 16px;
-                padding: 8px 12px;
+                padding: 12px;
                 background: var(--bg-secondary);
                 border: 1px solid var(--border-color);
                 border-radius: 4px;
@@ -283,6 +305,7 @@ class CppRunnerProvider {
                 display: flex;
                 align-items: center;
                 gap: 6px;
+                min-width: fit-content;
             }
             
             .status-dot {
@@ -290,6 +313,7 @@ class CppRunnerProvider {
                 height: 8px;
                 border-radius: 50%;
                 background: var(--text-secondary);
+                flex-shrink: 0;
             }
             
             .status-dot.ready { background: var(--success-color); }
@@ -299,24 +323,171 @@ class CppRunnerProvider {
             
             .status-message {
                 color: var(--text-secondary);
-            }
-            
-            .file-info {
-                color: var(--text-secondary);
-                font-size: 11px;
+                white-space: nowrap;
             }
             
             .stats {
                 display: flex;
+                flex-wrap: wrap;
                 gap: 12px;
                 font-size: 11px;
                 color: var(--text-secondary);
+                justify-content: flex-end;
+                flex: 1;
             }
             
             .stat-item {
                 display: flex;
                 align-items: center;
                 gap: 4px;
+                white-space: nowrap;
+            }
+            
+            /* 超时设置响应式 */
+            .timeout-setting {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                margin-right: 0;
+            }
+            
+            .timeout-label {
+                font-size: 12px;
+                color: var(--text-secondary);
+                margin: 0;
+                white-space: nowrap;
+            }
+            
+            .timeout-input {
+                width: 50px;
+                background: var(--bg-primary);
+                color: var(--text-primary);
+                border: 1px solid var(--border-color);
+                border-radius: 3px;
+                padding: 4px 6px;
+                font-size: 12px;
+                text-align: center;
+            }
+            
+            .timeout-input:focus {
+                outline: none;
+                border-color: var(--primary-color);
+            }
+            
+            .timeout-unit {
+                font-size: 12px;
+                color: var(--text-secondary);
+                white-space: nowrap;
+            }
+            
+            /* 响应式显示控制 */
+            .running .btn-primary {
+                display: none;
+            }
+            
+            .running .btn-danger {
+                display: inline-flex !important;
+            }
+            
+            .btn-danger {
+                background: var(--error-color) !important;
+                border-color: var(--error-color) !important;
+                color: white;
+            }
+            
+            .btn-danger:hover {
+                background: #d32f2f !important;
+                border-color: #d32f2f !important;
+            }
+            
+            /* 媒体查询 - 小屏幕适配 */
+            @media (max-width: 500px) {
+                body {
+                    padding: 12px;
+                }
+                
+                .header {
+                    flex-direction: column;
+                    align-items: flex-start;
+                    gap: 8px;
+                }
+                
+                .file-info {
+                    text-align: left;
+                    width: 100%;
+                }
+                
+                .controls {
+                    flex-direction: column;
+                    align-items: stretch;
+                }
+                
+                .control-group {
+                    justify-content: center;
+                    width: 100%;
+                }
+                
+                .btn {
+                    flex: 1;
+                    justify-content: center;
+                    min-width: 120px;
+                }
+                
+                .timeout-setting {
+                    justify-content: center;
+                    margin: 8px 0;
+                    width: 100%;
+                }
+                
+                .status-bar {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 8px;
+                }
+                
+                .stats {
+                    justify-content: space-between;
+                    width: 100%;
+                }
+                
+                .status-indicator {
+                    justify-content: center;
+                }
+            }
+            
+            @media (max-width: 350px) {
+                .control-group {
+                    flex-direction: column;
+                }
+                
+                .btn {
+                    width: 100%;
+                }
+                
+                .stats {
+                    flex-direction: column;
+                    gap: 6px;
+                }
+                
+                .stat-item {
+                    justify-content: center;
+                }
+            }
+            
+            /* 中等屏幕适配 */
+            @media (max-width: 600px) {
+                .card-body {
+                    padding: 12px;
+                }
+                
+                .controls {
+                    gap: 6px;
+                }
+                
+                .btn {
+                    padding: 8px 12px;
+                    font-size: 12px;
+                }
             }
             
             @keyframes pulse {
@@ -352,6 +523,15 @@ class CppRunnerProvider {
                 font-size: 12px;
                 border: 1px solid var(--border-color);
             }
+            
+            /* 隐藏元素的工具类 */
+            .hidden {
+                display: none !important;
+            }
+            
+            .visible {
+                display: inline-flex !important;
+            }
         </style>
     </head>
     <body>
@@ -380,19 +560,34 @@ class CppRunnerProvider {
                     </div>
                     
                     <div class="controls">
-                        <button id="runButton" class="btn btn-primary">
-                            <span class="btn-icon">▶</span>
-                            运行代码
-                        </button>
-                        <button id="clearButton" class="btn">
-                            <span class="btn-icon">🗑️</span>
-                            清空
-                        </button>
-                        <div style="flex: 1"></div>
-                        <button id="helpButton" class="btn tooltip" data-tooltip="快捷键: Ctrl+Enter">
-                            <span class="btn-icon">❓</span>
-                            帮助
-                        </button>
+                        <div class="control-group">
+                            <button id="runButton" class="btn btn-primary">
+                                <span class="btn-icon">▶</span>
+                                <span class="btn-text">运行代码</span>
+                            </button>
+                            <button id="stopButton" class="btn btn-danger hidden">
+                                <span class="btn-icon">⏹️</span>
+                                <span class="btn-text">停止运行</span>
+                            </button>
+                            <button id="clearButton" class="btn">
+                                <span class="btn-icon">🗑️</span>
+                                <span class="btn-text">清空</span>
+                            </button>
+                        </div>
+                        
+                        <div class="control-group">
+                            <!-- 超时设置 -->
+                            <div class="timeout-setting">
+                                <label for="timeoutInput" class="timeout-label">超时:</label>
+                                <input type="number" id="timeoutInput" min="1" max="60" value="10" class="timeout-input">
+                                <span class="timeout-unit">秒</span>
+                            </div>
+                            
+                            <button id="helpButton" class="btn tooltip" data-tooltip="快捷键: Ctrl+Enter">
+                                <span class="btn-icon">❓</span>
+                                <span class="btn-text">帮助</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -412,19 +607,19 @@ class CppRunnerProvider {
             <div class="status-bar">
                 <div class="status-indicator">
                     <div id="statusDot" class="status-dot ready"></div>
-                        <span id="statusMessage" class="status-message">准备就绪</span>
+                    <span id="statusMessage" class="status-message">准备就绪</span>
+                </div>
+                <div class="stats">
+                    <div class="stat-item">
+                        <span>💾</span>
+                        <span id="saveStatus">已保存</span>
                     </div>
-                    <div class="stats">
-                        <div class="stat-item">
-                            <span>💾</span>
-                            <span id="saveStatus">已保存</span>
-                        </div>
-                        <div class="stat-item">
-                            <span>📝</span>
-                            <span id="lineCount">0 行</span>
-                        </div>
-                        <div class="stat-item">
-                            <span>⏱️</span>
+                    <div class="stat-item">
+                        <span>📝</span>
+                        <span id="lineCount">0 行</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>⏱️</span>
                         <span id="timeInfo">-</span>
                     </div>
                 </div>
@@ -438,6 +633,7 @@ class CppRunnerProvider {
                 // 获取DOM元素
                 const elements = {
                     runButton: document.getElementById('runButton'),
+                    stopButton: document.getElementById('stopButton'),
                     clearButton: document.getElementById('clearButton'),
                     helpButton: document.getElementById('helpButton'),
                     inputTextarea: document.getElementById('input'),
@@ -447,16 +643,32 @@ class CppRunnerProvider {
                     fileInfo: document.getElementById('fileInfo'),
                     lineCount: document.getElementById('lineCount'),
                     timeInfo: document.getElementById('timeInfo'),
-                    saveStatus: document.getElementById('saveStatus')
+                    saveStatus: document.getElementById('saveStatus'),
+                    timeoutInput: document.getElementById('timeoutInput')
                 };
                 
                 let startTime = 0;
                 let isSaved = true;
+                let isRunning = false;
                 
                 // 更新状态
                 function updateStatus(status, message) {
                     elements.statusDot.className = 'status-dot ' + status;
                     elements.statusMessage.textContent = message;
+                }
+                
+                // 更新运行状态
+                function setRunning(running) {
+                    isRunning = running;
+                    if (running) {
+                        document.body.classList.add('running');
+                        elements.stopButton.classList.remove('hidden');
+                        elements.stopButton.classList.add('visible');
+                    } else {
+                        document.body.classList.remove('running');
+                        elements.stopButton.classList.add('hidden');
+                        elements.stopButton.classList.remove('visible');
+                    }
                 }
                 
                 // 更新保存状态
@@ -475,16 +687,27 @@ class CppRunnerProvider {
                 // 运行代码
                 elements.runButton.addEventListener('click', () => {
                     const input = elements.inputTextarea.value;
+                    const timeoutSeconds = parseInt(elements.timeoutInput.value) || 10;
+                    
                     elements.runButton.disabled = true;
                     startTime = Date.now();
+                    setRunning(true);
                     
                     updateStats();
                     updateStatus('compiling', '正在保存文件...');
-                    updateSaveStatus(false); // 先标记为未保存，等待保存完成
+                    updateSaveStatus(false);
                     
                     vscode.postMessage({
                         type: 'runCode',
-                        input: input
+                        input: input,
+                        timeout: timeoutSeconds * 1000
+                    });
+                });
+                
+                // 停止运行
+                elements.stopButton.addEventListener('click', () => {
+                    vscode.postMessage({
+                        type: 'stopRun'
                     });
                 });
                 
@@ -495,13 +718,14 @@ class CppRunnerProvider {
                     updateStats();
                     updateStatus('ready', '准备就绪');
                     elements.timeInfo.textContent = '-';
+                    setRunning(false);
                 });
                 
                 // 帮助按钮
                 elements.helpButton.addEventListener('click', () => {
                     vscode.postMessage({
                         type: 'showInfo',
-                        message: '使用说明：\\n• 打开一个.cpp文件\\n• 在输入框中输入数据\\n• 点击运行或按Ctrl+Enter\\n• 运行前会自动保存文件\\n• 查看输出结果'
+                        message: '使用说明：\\n• 打开一个.cpp文件\\n• 在输入框中输入数据\\n• 设置超时时间（秒）\\n• 点击运行或按Ctrl+Enter\\n• 运行前会自动保存文件\\n• 长时间运行可点击停止'
                     });
                 });
                 
@@ -513,8 +737,9 @@ class CppRunnerProvider {
                         case 'output':
                             elements.outputDiv.textContent = message.content;
                             elements.runButton.disabled = false;
+                            setRunning(false);
                             updateStatus('ready', '运行完成');
-                            updateSaveStatus(true); // 运行完成，文件已保存
+                            updateSaveStatus(true);
                             const timeTaken = Date.now() - startTime;
                             elements.timeInfo.textContent = timeTaken + 'ms';
                             break;
@@ -522,30 +747,38 @@ class CppRunnerProvider {
                         case 'error':
                             elements.outputDiv.textContent = message.content;
                             elements.runButton.disabled = false;
+                            setRunning(false);
                             updateStatus('error', '运行失败');
-                            updateSaveStatus(true); // 即使运行失败，文件也已保存
+                            updateSaveStatus(true);
                             const errorTime = Date.now() - startTime;
                             elements.timeInfo.textContent = errorTime + 'ms';
                             break;
                             
                         case 'status':
                             if (message.message.includes('保存')) {
-                                updateSaveStatus(true); // 文件保存成功
+                                updateSaveStatus(true);
                             }
-                            if (message.message === '正在运行...') {
-                                updateStatus('running', '正在运行...');
+                            if (message.message.includes('运行')) {
+                                updateStatus('running', message.message);
                             }
                             break;
                             
                         case 'fileInfo':
                             elements.fileInfo.textContent = message.fileName || '未选择文件';
-                            // 重置保存状态
                             updateSaveStatus(true);
                             break;
                             
                         case 'showInfo':
-                            // 在实际扩展中，这里可以显示信息消息
                             console.log('Info:', message.message);
+                            break;
+                            
+                        case 'runStopped':
+                            elements.outputDiv.textContent = '运行已手动停止';
+                            elements.runButton.disabled = false;
+                            setRunning(false);
+                            updateStatus('error', '运行已停止');
+                            const stopTime = Date.now() - startTime;
+                            elements.timeInfo.textContent = stopTime + 'ms';
                             break;
                     }
                 });
@@ -564,6 +797,7 @@ class CppRunnerProvider {
                 updateStats();
                 updateStatus('ready', '准备就绪');
                 updateSaveStatus(true);
+                setRunning(false);
                 
                 // 请求文件信息
                 vscode.postMessage({ type: 'getFileInfo' });
@@ -627,7 +861,7 @@ class CppRunnerProvider {
 
             this._view.webview.postMessage({
                 type: 'status',
-                message: '正在运行...'
+                message: `正在运行...（超时: ${this._timeout / 1000}秒）`
             });
 
             // 运行编译后的程序
@@ -684,7 +918,22 @@ class CppRunnerProvider {
 
     runExecutable(executablePath, input) {
         return new Promise((resolve, reject) => {
+            let timeoutId;
+            let processKilled = false;
+
             const childProcess = exec(`"${executablePath}"`, (error, stdout, stderr) => {
+                // 清除超时计时器
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                }
+
+                // 如果进程已经被超时杀死，不再处理结果
+                if (processKilled) {
+                    return;
+                }
+
+                this._currentProcess = null;
+
                 if (error && error.code !== 0) {
                     reject(new Error(`运行时错误:\n${stderr || stdout}`));
                     return;
@@ -692,12 +941,34 @@ class CppRunnerProvider {
                 resolve(stdout || stderr || '程序执行完成，无输出');
             });
 
+            // 设置超时
+            timeoutId = setTimeout(() => {
+                processKilled = true;
+                this._currentProcess = null;
+
+                // 杀死进程
+                childProcess.kill();
+
+                reject(new Error(`程序运行超时（${this._timeout / 1000}秒）。程序可能陷入无限循环或处理时间过长。`));
+            }, this._timeout);
+
+            // 存储当前进程引用以便可以强制终止
+            this._currentProcess = childProcess;
+
             // 提供输入
             if (input) {
                 childProcess.stdin.write(input);
                 childProcess.stdin.end();
             }
         });
+    }
+    stopCurrentRun() {
+        if (this._currentProcess) {
+            this._currentProcess.kill();
+            this._currentProcess = null;
+            return true;
+        }
+        return false;
     }
 }
 
