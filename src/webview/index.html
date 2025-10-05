@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C++ Runner</title>
+    <link rel="stylesheet" href="%CSS_URI%">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="title">
+                <span class="title-icon">⚡</span>
+                <span>C++ 代码运行器</span>
+            </div>
+            <div class="file-info" id="fileInfo">未选择文件</div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <span>输入</span>
+                <span class="tooltip" data-tooltip="程序通过 stdin 读取的输入数据">ℹ️</span>
+            </div>
+            <div class="card-body">
+                <div class="input-group">
+                    <label for="input">标准输入 (stdin)</label>
+                    <textarea 
+                        id="input" 
+                        placeholder="请输入程序需要的数据...&#10;例如：&#10;5&#10;1 2 3 4 5"
+                        spellcheck="false"
+                    ></textarea>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 新增：预期输出输入框 -->
+        <div class="card">
+            <div class="card-header">
+                <span>预期输出</span>
+                <span class="tooltip" data-tooltip="用于比对的标准输出结果">ℹ️</span>
+            </div>
+            <div class="card-body">
+                <div class="input-group">
+                    <label for="expectedOutput">标准输出 (stdout)</label>
+                    <textarea 
+                        id="expectedOutput" 
+                        placeholder="请输入预期的输出结果...&#10;例如：&#10;15"
+                        spellcheck="false"
+                    ></textarea>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <span>输出</span>
+                <span class="tooltip" data-tooltip="程序运行的标准输出和错误输出">ℹ️</span>
+            </div>
+            <div class="card-body">
+                <!-- 新增：比对结果显示区域 -->
+                <div id="comparisonResult" class="comparison-result hidden"></div>
+                
+                <div class="output-container">
+                    <div id="output" class="output"></div>
+                </div>
+                
+                <div class="controls">
+                    <div class="control-group">
+                        <button id="runButton" class="btn btn-primary">
+                            <span class="btn-icon">▶</span>
+                            <span class="btn-text">运行代码</span>
+                        </button>
+                        <button id="stopButton" class="btn btn-danger hidden">
+                            <span class="btn-icon">⏹️</span>
+                            <span class="btn-text">停止运行</span>
+                        </button>
+                        <button id="clearButton" class="btn">
+                            <span class="btn-icon">🗑️</span>
+                            <span class="btn-text">清空</span>
+                        </button>
+                    </div>
+                    
+                    <div class="control-group">
+                        <!-- 超时设置 -->
+                        <div class="timeout-setting">
+                            <label for="timeoutInput" class="timeout-label">超时:</label>
+                            <input type="number" id="timeoutInput" min="1" max="60" value="10" class="timeout-input">
+                            <span class="timeout-unit">秒</span>
+                        </div>
+                        
+                        <button id="helpButton" class="btn tooltip" data-tooltip="快捷键: Ctrl+Enter">
+                            <span class="btn-icon">❓</span>
+                            <span class="btn-text">帮助</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div id="statusDot" class="status-dot ready"></div>
+                <span id="statusMessage" class="status-message">准备就绪</span>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    <span>💾</span>
+                    <span id="saveStatus">已保存</span>
+                </div>
+                <div class="stat-item">
+                    <span>📝</span>
+                    <span id="lineCount">0 行</span>
+                </div>
+                <div class="stat-item">
+                    <span>⏱️</span>
+                    <span id="timeInfo">-</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        (function() {
+            const vscode = acquireVsCodeApi();
+            
+            // 获取DOM元素
+            const elements = {
+                runButton: document.getElementById('runButton'),
+                stopButton: document.getElementById('stopButton'),
+                clearButton: document.getElementById('clearButton'),
+                helpButton: document.getElementById('helpButton'),
+                inputTextarea: document.getElementById('input'),
+                expectedOutputTextarea: document.getElementById('expectedOutput'), // 新增
+                outputDiv: document.getElementById('output'),
+                comparisonResult: document.getElementById('comparisonResult'), // 新增
+                statusDot: document.getElementById('statusDot'),
+                statusMessage: document.getElementById('statusMessage'),
+                fileInfo: document.getElementById('fileInfo'),
+                lineCount: document.getElementById('lineCount'),
+                timeInfo: document.getElementById('timeInfo'),
+                saveStatus: document.getElementById('saveStatus'),
+                timeoutInput: document.getElementById('timeoutInput')
+            };
+            
+            let startTime = 0;
+            let isSaved = true;
+            let isRunning = false;
+            
+            // 更新状态
+            function updateStatus(status, message) {
+                elements.statusDot.className = 'status-dot ' + status;
+                elements.statusMessage.textContent = message;
+            }
+            
+            // 更新运行状态
+            function setRunning(running) {
+                isRunning = running;
+                if (running) {
+                    document.body.classList.add('running');
+                    elements.stopButton.classList.remove('hidden');
+                    elements.stopButton.classList.add('visible');
+                } else {
+                    document.body.classList.remove('running');
+                    elements.stopButton.classList.add('hidden');
+                    elements.stopButton.classList.remove('visible');
+                }
+            }
+            
+            // 更新保存状态
+            function updateSaveStatus(saved) {
+                isSaved = saved;
+                elements.saveStatus.textContent = saved ? '已保存' : '未保存';
+                elements.saveStatus.style.color = saved ? 'var(--success-color)' : 'var(--warning-color)';
+            }
+            
+            // 更新统计信息（包含预期输出的行数）
+            function updateStats() {
+                const inputLines = elements.inputTextarea.value.split('\n').length;
+                const expectedLines = elements.expectedOutputTextarea.value.split('\n').length;
+                elements.lineCount.textContent = `输入: ${inputLines}行 / 预期: ${expectedLines}行`;
+            }
+            
+            // 比对实际输出与预期输出
+            function compareOutputs(actualOutput) {
+                // 处理空白字符差异（忽略首尾空白和空行差异）
+                const normalize = (str) => {
+                    return str
+                        .trim()
+                        .replace(/\r\n/g, '\n') // 统一换行符
+                        .replace(/\n+/g, '\n'); // 合并多个空行
+                };
+                
+                const expected = normalize(elements.expectedOutputTextarea.value);
+                const actual = normalize(actualOutput);
+                
+                // 显示比对结果
+                elements.comparisonResult.classList.remove('hidden');
+                if (expected === '' || actualOutput.includes('error:')) {
+                    // 没有预期输出或有错误时不显示比对结果
+                    elements.comparisonResult.classList.add('hidden');
+                } else if (expected === actual) {
+                    elements.comparisonResult.innerHTML = `
+                        <div class="result success">
+                            <span class="result-icon">✓</span>
+                            <span class="result-text">输出与预期匹配</span>
+                        </div>
+                    `;
+                } else {
+                    elements.comparisonResult.innerHTML = `
+                        <div class="result error">
+                            <span class="result-icon">✗</span>
+                            <span class="result-text">输出与预期不匹配</span>
+                        </div>
+                    `;
+                }
+            }
+            
+            // 运行代码
+            elements.runButton.addEventListener('click', () => {
+                const input = elements.inputTextarea.value;
+                const timeoutSeconds = parseInt(elements.timeoutInput.value) || 10;
+                
+                elements.runButton.disabled = true;
+                startTime = Date.now();
+                setRunning(true);
+                elements.comparisonResult.classList.add('hidden'); // 清空之前的比对结果
+                
+                updateStats();
+                updateStatus('compiling', '正在保存文件...');
+                updateSaveStatus(false);
+                
+                vscode.postMessage({
+                    type: 'runCode',
+                    input: input,
+                    timeout: timeoutSeconds * 1000
+                });
+            });
+            
+            // 停止运行
+            elements.stopButton.addEventListener('click', () => {
+                vscode.postMessage({
+                    type: 'stopRun'
+                });
+            });
+            
+            // 清空输入输出（包含预期输出）
+            elements.clearButton.addEventListener('click', () => {
+                elements.inputTextarea.value = '';
+                elements.expectedOutputTextarea.value = ''; // 新增
+                elements.outputDiv.textContent = '';
+                elements.comparisonResult.classList.add('hidden'); // 新增
+                updateStats();
+                updateStatus('ready', '准备就绪');
+                elements.timeInfo.textContent = '-';
+                setRunning(false);
+            });
+            
+            // 帮助按钮
+            elements.helpButton.addEventListener('click', () => {
+                vscode.postMessage({
+                    type: 'showInfo',
+                    message: '使用说明：\n• 打开一个.cpp文件\n• 在输入框中输入数据\n• 在预期输出框中输入期望结果\n• 设置超时时间（秒）\n• 点击运行或按Ctrl+Enter\n• 运行前会自动保存文件\n• 长时间运行可点击停止'
+                });
+            });
+            
+            // 处理来自扩展的消息
+            window.addEventListener('message', event => {
+                const message = event.data;
+                
+                switch (message.type) {
+                    case 'output':
+                        elements.outputDiv.textContent = message.content;
+                        elements.runButton.disabled = false;
+                        setRunning(false);
+                        updateStatus('ready', '运行完成');
+                        updateSaveStatus(true);
+                        const timeTaken = Date.now() - startTime;
+                        elements.timeInfo.textContent = timeTaken + 'ms';
+                        compareOutputs(message.content); // 新增：进行比对
+                        break;
+                        
+                    case 'error':
+                        elements.outputDiv.textContent = message.content;
+                        elements.runButton.disabled = false;
+                        setRunning(false);
+                        updateStatus('error', '运行失败');
+                        updateSaveStatus(true);
+                        const errorTime = Date.now() - startTime;
+                        elements.timeInfo.textContent = errorTime + 'ms';
+                        compareOutputs(message.content); // 新增：进行比对
+                        break;
+                        
+                    case 'status':
+                        if (message.message.includes('保存')) {
+                            updateSaveStatus(true);
+                        }
+                        if (message.message.includes('运行')) {
+                            updateStatus('running', message.message);
+                        }
+                        break;
+                        
+                    case 'fileInfo':
+                        elements.fileInfo.textContent = message.fileName || '未选择文件';
+                        updateSaveStatus(true);
+                        break;
+                        
+                    case 'showInfo':
+                        console.log('Info:', message.message);
+                        break;
+                        
+                    case 'runStopped':
+                        elements.outputDiv.textContent = '运行已手动停止';
+                        elements.runButton.disabled = false;
+                        setRunning(false);
+                        updateStatus('error', '运行已停止');
+                        const stopTime = Date.now() - startTime;
+                        elements.timeInfo.textContent = stopTime + 'ms';
+                        break;
+                }
+            });
+            
+            // 支持Ctrl+Enter快捷键运行
+            elements.inputTextarea.addEventListener('keydown', (event) => {
+                if (event.ctrlKey && event.key === 'Enter') {
+                    elements.runButton.click();
+                }
+            });
+            
+            // 预期输出框也支持Ctrl+Enter运行
+            elements.expectedOutputTextarea.addEventListener('keydown', (event) => {
+                if (event.ctrlKey && event.key === 'Enter') {
+                    elements.runButton.click();
+                }
+            });
+            
+            // 实时更新行数统计（输入和预期输出变化时）
+            elements.inputTextarea.addEventListener('input', updateStats);
+            elements.expectedOutputTextarea.addEventListener('input', updateStats); // 新增
+            
+            // 初始化
+            updateStats();
+            updateStatus('ready', '准备就绪');
+            updateSaveStatus(true);
+            setRunning(false);
+            
+            // 请求文件信息
+            vscode.postMessage({ type: 'getFileInfo' });
+            
+        })();
+    </script>
+</body>
+</html>
