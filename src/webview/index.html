@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>C++ Runner</title>
     <link rel="stylesheet" href="%CSS_URI%">
 </head>
+
 <body>
     <div class="container">
         <div class="header">
@@ -15,60 +17,70 @@
             </div>
             <div class="file-info" id="fileInfo">未选择文件</div>
         </div>
-        
+
+        <!-- 测试组管理 -->
         <div class="card">
             <div class="card-header">
-                <span>输入</span>
-                <span class="tooltip" data-tooltip="程序通过 stdin 读取的输入数据">ℹ️</span>
+                <span>测试组管理</span>
+                <span class="tooltip" data-tooltip="管理多组测试数据，可单独或批量运行">ℹ️</span>
             </div>
             <div class="card-body">
-                <div class="input-group">
-                    <label for="input">标准输入 (stdin)</label>
-                    <textarea 
-                        id="input" 
-                        placeholder="请输入程序需要的数据...&#10;例如：&#10;5&#10;1 2 3 4 5"
-                        spellcheck="false"
-                    ></textarea>
+                <button id="addTestGroup" class="btn btn-primary">
+                    <span class="btn-icon">+</span>
+                    <span class="btn-text">添加测试组</span>
+                </button>
+
+                <div id="testGroupsContainer" class="test-groups-container">
+                    <!-- 测试组将通过JavaScript动态添加 -->
                 </div>
             </div>
         </div>
-        
-        <!-- 新增：预期输出输入框 -->
-        <div class="card">
-            <div class="card-header">
-                <span>预期输出</span>
-                <span class="tooltip" data-tooltip="用于比对的标准输出结果">ℹ️</span>
-            </div>
-            <div class="card-body">
-                <div class="input-group">
-                    <label for="expectedOutput">标准输出 (stdout)</label>
-                    <textarea 
-                        id="expectedOutput" 
-                        placeholder="请输入预期的输出结果...&#10;例如：&#10;15"
-                        spellcheck="false"
-                    ></textarea>
-                </div>
-            </div>
-        </div>
-        
+
         <div class="card">
             <div class="card-header">
                 <span>输出</span>
                 <span class="tooltip" data-tooltip="程序运行的标准输出和错误输出">ℹ️</span>
             </div>
             <div class="card-body">
-                <!-- 新增：比对结果显示区域 -->
-                <div id="comparisonResult" class="comparison-result hidden"></div>
-                
-                <div class="output-container">
-                    <div id="output" class="output"></div>
+                <div class="output-tabs">
+                    <div class="tab-buttons">
+                        <button class="tab-button active" data-tab="single">单次运行</button>
+                        <button class="tab-button" data-tab="batch">批量测试结果</button>
+                    </div>
+
+                    <div class="tab-content">
+                        <!-- 单次运行输出 -->
+                        <div id="singleOutputTab" class="tab-pane active">
+                            <div id="comparisonResult" class="comparison-result hidden"></div>
+                            <div class="output-container">
+                                <div id="output" class="output"></div>
+                            </div>
+                        </div>
+
+                        <!-- 批量测试结果 -->
+                        <div id="batchOutputTab" class="tab-pane">
+                            <div id="batchResults" class="batch-results">
+                                <div class="batch-summary">
+                                    <div class="summary-stats">
+                                        <span>总计: <span id="totalTests">0</span></span>
+                                        <span>通过: <span id="passedTests" class="stat-passed">0</span></span>
+                                        <span>失败: <span id="failedTests" class="stat-failed">0</span></span>
+                                        <span>通过率: <span id="passRate">0%</span></span>
+                                    </div>
+                                </div>
+                                <div id="testResultsList" class="test-results-list">
+                                    <!-- 测试结果将通过JavaScript动态添加 -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                
+
                 <div class="controls">
                     <div class="control-group">
                         <button id="runButton" class="btn btn-primary">
                             <span class="btn-icon">▶</span>
-                            <span class="btn-text">运行代码</span>
+                            <span class="btn-text">运行当前测试</span>
                         </button>
                         <button id="stopButton" class="btn btn-danger hidden">
                             <span class="btn-icon">⏹️</span>
@@ -76,10 +88,17 @@
                         </button>
                         <button id="clearButton" class="btn">
                             <span class="btn-icon">🗑️</span>
-                            <span class="btn-text">清空</span>
+                            <span class="btn-text">清空输出</span>
+                        </button>
+                        <button id="runAllTests" class="btn btn-success">
+                            <span class="btn-icon">▶▶</span>
+                            <span class="btn-text">运行全部测试</span>
+                        </button>
+                        <button id="clearAllTests" class="btn">
+                            <span class="btn-icon">🗑️</span>
+                            <span class="btn-text">清空所有测试</span>
                         </button>
                     </div>
-                    
                     <div class="control-group">
                         <!-- 超时设置 -->
                         <div class="timeout-setting">
@@ -87,7 +106,7 @@
                             <input type="number" id="timeoutInput" min="1" max="60" value="10" class="timeout-input">
                             <span class="timeout-unit">秒</span>
                         </div>
-                        
+
                         <button id="helpButton" class="btn tooltip" data-tooltip="快捷键: Ctrl+Enter">
                             <span class="btn-icon">❓</span>
                             <span class="btn-text">帮助</span>
@@ -96,7 +115,7 @@
                 </div>
             </div>
         </div>
-        
+
         <div class="status-bar">
             <div class="status-indicator">
                 <div id="statusDot" class="status-dot ready"></div>
@@ -109,7 +128,7 @@
                 </div>
                 <div class="stat-item">
                     <span>📝</span>
-                    <span id="lineCount">0 行</span>
+                    <span id="lineCount">0 组测试</span>
                 </div>
                 <div class="stat-item">
                     <span>⏱️</span>
@@ -118,40 +137,229 @@
             </div>
         </div>
     </div>
-    
+
     <script>
-        (function() {
+        (function () {
             const vscode = acquireVsCodeApi();
-            
+
             // 获取DOM元素
             const elements = {
                 runButton: document.getElementById('runButton'),
                 stopButton: document.getElementById('stopButton'),
                 clearButton: document.getElementById('clearButton'),
                 helpButton: document.getElementById('helpButton'),
-                inputTextarea: document.getElementById('input'),
-                expectedOutputTextarea: document.getElementById('expectedOutput'), // 新增
+                addTestGroup: document.getElementById('addTestGroup'),
+                runAllTests: document.getElementById('runAllTests'),
+                clearAllTests: document.getElementById('clearAllTests'),
                 outputDiv: document.getElementById('output'),
-                comparisonResult: document.getElementById('comparisonResult'), // 新增
+                comparisonResult: document.getElementById('comparisonResult'),
                 statusDot: document.getElementById('statusDot'),
                 statusMessage: document.getElementById('statusMessage'),
                 fileInfo: document.getElementById('fileInfo'),
                 lineCount: document.getElementById('lineCount'),
                 timeInfo: document.getElementById('timeInfo'),
                 saveStatus: document.getElementById('saveStatus'),
-                timeoutInput: document.getElementById('timeoutInput')
+                timeoutInput: document.getElementById('timeoutInput'),
+                testGroupsContainer: document.getElementById('testGroupsContainer'),
+                batchResults: document.getElementById('batchResults'),
+                testResultsList: document.getElementById('testResultsList'),
+                totalTests: document.getElementById('totalTests'),
+                passedTests: document.getElementById('passedTests'),
+                failedTests: document.getElementById('failedTests'),
+                passRate: document.getElementById('passRate')
             };
-            
+
             let startTime = 0;
             let isSaved = true;
             let isRunning = false;
-            
+            let testGroups = [];
+            let currentTestGroupId = null;
+            let tabButtons = document.querySelectorAll('.tab-button');
+            let tabPanes = document.querySelectorAll('.tab-pane');
+
+            // 测试组模板
+            function createTestGroupElement(id, name = `测试组 ${id}`) {
+                return `
+                    <div class="test-group" data-id="${id}">
+                        <div class="test-group-header">
+                            <input type="text" class="test-group-name" value="${name}" placeholder="测试组名称">
+                            <div class="test-group-actions">
+                                <button class="btn btn-sm run-test-group" title="运行此测试组">
+                                    <span class="btn-icon">▶</span>
+                                </button>
+                                <button class="btn btn-sm delete-test-group" title="删除此测试组">
+                                    <span class="btn-icon">×</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="test-group-body">
+                            <div class="input-group">
+                                <label>输入数据</label>
+                                <textarea class="test-input" placeholder="输入数据..." spellcheck="false"></textarea>
+                            </div>
+                            <div class="input-group">
+                                <label>预期输出</label>
+                                <textarea class="test-expected-output" placeholder="预期输出..." spellcheck="false"></textarea>
+                            </div>
+                            <div class="test-result hidden">
+                                <div class="result-status"></div>
+                                <div class="result-output"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 初始化标签页功能
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const tabName = button.getAttribute('data-tab');
+
+                    // 更新按钮状态
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    // 更新内容显示
+                    tabPanes.forEach(pane => pane.classList.remove('active'));
+                    document.getElementById(tabName + 'OutputTab').classList.add('active');
+                });
+            });
+
+            // 添加测试组
+            elements.addTestGroup.addEventListener('click', () => {
+                const newId = testGroups.length + 1;
+                testGroups.push({
+                    id: newId,
+                    name: `测试组 ${newId}`,
+                    input: '',
+                    expectedOutput: '',
+                    result: null
+                });
+
+                elements.testGroupsContainer.insertAdjacentHTML('beforeend', createTestGroupElement(newId));
+                updateStats();
+                attachTestGroupEvents(newId);
+            });
+
+            // 运行全部测试
+            elements.runAllTests.addEventListener('click', () => {
+                if (testGroups.length === 0) {
+                    vscode.postMessage({
+                        type: 'showInfo',
+                        message: '请先添加测试组'
+                    });
+                    return;
+                }
+
+                // 切换到批量测试结果标签页
+                tabButtons.forEach(btn => {
+                    if (btn.getAttribute('data-tab') === 'batch') {
+                        btn.click();
+                    }
+                });
+
+                // 清除之前的批量测试结果
+                elements.testResultsList.innerHTML = '';
+                elements.totalTests.textContent = '0';
+                elements.passedTests.textContent = '0';
+                elements.failedTests.textContent = '0';
+                elements.passRate.textContent = '0%';
+
+                // 运行所有测试组
+                testGroups.forEach((group, index) => {
+                    runTestGroup(group.id, true);
+                });
+            });
+
+            // 清空所有测试
+            elements.clearAllTests.addEventListener('click', () => {
+                testGroups = [];
+                elements.testGroupsContainer.innerHTML = '';
+                elements.testResultsList.innerHTML = '';
+                updateStats();
+            });
+
+            // 运行单个测试组
+            function runTestGroup(groupId, isBatch = false) {
+                const group = testGroups.find(g => g.id === groupId);
+                if (!group) return;
+
+                const groupElement = document.querySelector(`.test-group[data-id="${groupId}"]`);
+                const resultElement = groupElement.querySelector('.test-result');
+                const statusElement = groupElement.querySelector('.result-status');
+                const outputElement = groupElement.querySelector('.result-output');
+
+                // 更新测试组数据
+                group.input = groupElement.querySelector('.test-input').value;
+                group.expectedOutput = groupElement.querySelector('.test-expected-output').value;
+                group.name = groupElement.querySelector('.test-group-name').value;
+
+                // 显示运行中状态
+                resultElement.classList.remove('hidden');
+                statusElement.innerHTML = '<div class="running-status">运行中...</div>';
+                outputElement.textContent = '';
+
+                if (!isBatch) {
+                    currentTestGroupId = groupId;
+                    elements.runButton.click();
+                } else {
+                    // 批量运行
+                    const timeoutSeconds = parseInt(elements.timeoutInput.value) || 10;
+
+                    vscode.postMessage({
+                        type: 'runTestGroup',
+                        groupId: groupId,
+                        input: group.input,
+                        timeout: timeoutSeconds * 1000,
+                        expectedOutput: group.expectedOutput
+                    });
+                }
+            }
+
+            // 附加测试组事件
+            function attachTestGroupEvents(groupId) {
+                const groupElement = document.querySelector(`.test-group[data-id="${groupId}"]`);
+
+                groupElement.querySelector('.run-test-group').addEventListener('click', () => {
+                    runTestGroup(groupId);
+                });
+
+                groupElement.querySelector('.delete-test-group').addEventListener('click', () => {
+                    testGroups = testGroups.filter(g => g.id !== groupId);
+                    groupElement.remove();
+                    updateStats();
+                });
+
+                // 实时保存输入内容
+                ['input', 'change'].forEach(eventType => {
+                    groupElement.querySelector('.test-input').addEventListener(eventType, (e) => {
+                        const group = testGroups.find(g => g.id === groupId);
+                        if (group) group.input = e.target.value;
+                    });
+
+                    groupElement.querySelector('.test-expected-output').addEventListener(eventType, (e) => {
+                        const group = testGroups.find(g => g.id === groupId);
+                        if (group) group.expectedOutput = e.target.value;
+                    });
+
+                    groupElement.querySelector('.test-group-name').addEventListener(eventType, (e) => {
+                        const group = testGroups.find(g => g.id === groupId);
+                        if (group) group.name = e.target.value;
+                    });
+                });
+            }
+
+            // 更新统计信息
+            function updateStats() {
+                elements.lineCount.textContent = `${testGroups.length} 组测试`;
+            }
+
             // 更新状态
             function updateStatus(status, message) {
                 elements.statusDot.className = 'status-dot ' + status;
                 elements.statusMessage.textContent = message;
             }
-            
+
             // 更新运行状态
             function setRunning(running) {
                 isRunning = running;
@@ -165,108 +373,88 @@
                     elements.stopButton.classList.remove('visible');
                 }
             }
-            
+
             // 更新保存状态
             function updateSaveStatus(saved) {
                 isSaved = saved;
                 elements.saveStatus.textContent = saved ? '已保存' : '未保存';
                 elements.saveStatus.style.color = saved ? 'var(--success-color)' : 'var(--warning-color)';
             }
-            
-            // 更新统计信息（包含预期输出的行数）
-            function updateStats() {
-                const inputLines = elements.inputTextarea.value.split('\n').length;
-                const expectedLines = elements.expectedOutputTextarea.value.split('\n').length;
-                elements.lineCount.textContent = `输入: ${inputLines}行 / 预期: ${expectedLines}行`;
-            }
-            
-            // 比对实际输出与预期输出
-            function compareOutputs(actualOutput) {
-                // 处理空白字符差异（忽略首尾空白和空行差异）
+
+            // 比对输出结果
+            function compareOutputs(actualOutput, expectedOutput) {
                 const normalize = (str) => {
                     return str
                         .trim()
-                        .replace(/\r\n/g, '\n') // 统一换行符
-                        .replace(/\n+/g, '\n'); // 合并多个空行
+                        .replace(/\r\n/g, '\n')
+                        .replace(/\n+/g, '\n');
                 };
-                
-                const expected = normalize(elements.expectedOutputTextarea.value);
+
+                const expected = normalize(expectedOutput);
                 const actual = normalize(actualOutput);
-                
-                // 显示比对结果
-                elements.comparisonResult.classList.remove('hidden');
-                if (expected === '' || actualOutput.includes('error:')) {
-                    // 没有预期输出或有错误时不显示比对结果
-                    elements.comparisonResult.classList.add('hidden');
-                } else if (expected === actual) {
-                    elements.comparisonResult.innerHTML = `
-                        <div class="result success">
-                            <span class="result-icon">✓</span>
-                            <span class="result-text">输出与预期匹配</span>
-                        </div>
-                    `;
-                } else {
-                    elements.comparisonResult.innerHTML = `
-                        <div class="result error">
-                            <span class="result-icon">✗</span>
-                            <span class="result-text">输出与预期不匹配</span>
-                        </div>
-                    `;
-                }
+
+                return expected === actual;
             }
-            
-            // 运行代码
+
+            // 运行代码（当前测试组）
             elements.runButton.addEventListener('click', () => {
-                const input = elements.inputTextarea.value;
+                let input = '';
+                let expectedOutput = '';
+
+                if (currentTestGroupId) {
+                    const group = testGroups.find(g => g.id === currentTestGroupId);
+                    if (group) {
+                        input = group.input;
+                        expectedOutput = group.expectedOutput;
+                    }
+                }
+
                 const timeoutSeconds = parseInt(elements.timeoutInput.value) || 10;
-                
+
                 elements.runButton.disabled = true;
                 startTime = Date.now();
                 setRunning(true);
-                elements.comparisonResult.classList.add('hidden'); // 清空之前的比对结果
-                
+                elements.comparisonResult.classList.add('hidden');
+
                 updateStats();
                 updateStatus('compiling', '正在保存文件...');
                 updateSaveStatus(false);
-                
+
                 vscode.postMessage({
                     type: 'runCode',
                     input: input,
-                    timeout: timeoutSeconds * 1000
+                    timeout: timeoutSeconds * 1000,
+                    expectedOutput: expectedOutput,
+                    groupId: currentTestGroupId
                 });
             });
-            
+
             // 停止运行
             elements.stopButton.addEventListener('click', () => {
                 vscode.postMessage({
                     type: 'stopRun'
                 });
             });
-            
-            // 清空输入输出（包含预期输出）
+
+            // 清空输出
             elements.clearButton.addEventListener('click', () => {
-                elements.inputTextarea.value = '';
-                elements.expectedOutputTextarea.value = ''; // 新增
                 elements.outputDiv.textContent = '';
-                elements.comparisonResult.classList.add('hidden'); // 新增
-                updateStats();
-                updateStatus('ready', '准备就绪');
+                elements.comparisonResult.classList.add('hidden');
                 elements.timeInfo.textContent = '-';
-                setRunning(false);
             });
-            
+
             // 帮助按钮
             elements.helpButton.addEventListener('click', () => {
                 vscode.postMessage({
                     type: 'showInfo',
-                    message: '使用说明：\n• 打开一个.cpp文件\n• 在输入框中输入数据\n• 在预期输出框中输入期望结果\n• 设置超时时间（秒）\n• 点击运行或按Ctrl+Enter\n• 运行前会自动保存文件\n• 长时间运行可点击停止'
+                    message: '使用说明：\n• 打开一个.cpp文件\n• 添加多个测试组，每组包含输入和预期输出\n• 可单独运行每个测试组，或批量运行所有测试\n• 设置超时时间（秒）\n• 运行前会自动保存文件\n• 查看单次运行结果或批量测试统计'
                 });
             });
-            
+
             // 处理来自扩展的消息
             window.addEventListener('message', event => {
                 const message = event.data;
-                
+
                 switch (message.type) {
                     case 'output':
                         elements.outputDiv.textContent = message.content;
@@ -276,9 +464,15 @@
                         updateSaveStatus(true);
                         const timeTaken = Date.now() - startTime;
                         elements.timeInfo.textContent = timeTaken + 'ms';
-                        compareOutputs(message.content); // 新增：进行比对
+
+                        // 如果是测试组运行，更新测试组结果
+                        if (message.groupId) {
+                            updateTestGroupResult(message.groupId, message.content, message.expectedOutput, false);
+                        } else {
+                            compareOutputs(message.content, message.expectedOutput);
+                        }
                         break;
-                        
+
                     case 'error':
                         elements.outputDiv.textContent = message.content;
                         elements.runButton.disabled = false;
@@ -287,9 +481,12 @@
                         updateSaveStatus(true);
                         const errorTime = Date.now() - startTime;
                         elements.timeInfo.textContent = errorTime + 'ms';
-                        compareOutputs(message.content); // 新增：进行比对
+
+                        if (message.groupId) {
+                            updateTestGroupResult(message.groupId, message.content, message.expectedOutput, true);
+                        }
                         break;
-                        
+
                     case 'status':
                         if (message.message.includes('保存')) {
                             updateSaveStatus(true);
@@ -298,16 +495,16 @@
                             updateStatus('running', message.message);
                         }
                         break;
-                        
+
                     case 'fileInfo':
                         elements.fileInfo.textContent = message.fileName || '未选择文件';
                         updateSaveStatus(true);
                         break;
-                        
+
                     case 'showInfo':
                         console.log('Info:', message.message);
                         break;
-                        
+
                     case 'runStopped':
                         elements.outputDiv.textContent = '运行已手动停止';
                         elements.runButton.disabled = false;
@@ -316,37 +513,104 @@
                         const stopTime = Date.now() - startTime;
                         elements.timeInfo.textContent = stopTime + 'ms';
                         break;
+
+                    case 'testGroupResult':
+                        updateTestGroupResult(message.groupId, message.actualOutput, message.expectedOutput, message.isError);
+                        updateBatchStats();
+                        break;
                 }
             });
-            
-            // 支持Ctrl+Enter快捷键运行
-            elements.inputTextarea.addEventListener('keydown', (event) => {
-                if (event.ctrlKey && event.key === 'Enter') {
-                    elements.runButton.click();
+
+            // 更新测试组结果
+            function updateTestGroupResult(groupId, actualOutput, expectedOutput, isError) {
+                const group = testGroups.find(g => g.id === groupId);
+                if (!group) return;
+
+                const groupElement = document.querySelector(`.test-group[data-id="${groupId}"]`);
+                const resultElement = groupElement.querySelector('.test-result');
+                const statusElement = groupElement.querySelector('.result-status');
+                const outputElement = groupElement.querySelector('.result-output');
+
+                resultElement.classList.remove('hidden');
+
+                if (isError) {
+                    statusElement.innerHTML = '<div class="result-status error">❌ 运行错误</div>';
+                    outputElement.textContent = actualOutput;
+                    group.result = { passed: false, output: actualOutput };
+                } else {
+                    const isPassed = compareOutputs(actualOutput, expectedOutput);
+                    if (isPassed) {
+                        statusElement.innerHTML = '<div class="result-status success">✅ 通过</div>';
+                        group.result = { passed: true, output: actualOutput };
+                    } else {
+                        statusElement.innerHTML = '<div class="result-status failed">❌ 不匹配</div>';
+                        group.result = { passed: false, output: actualOutput };
+                    }
+                    outputElement.textContent = actualOutput;
                 }
-            });
-            
-            // 预期输出框也支持Ctrl+Enter运行
-            elements.expectedOutputTextarea.addEventListener('keydown', (event) => {
-                if (event.ctrlKey && event.key === 'Enter') {
-                    elements.runButton.click();
+
+                // 更新批量测试结果列表
+                updateBatchResultList(groupId);
+            }
+
+            // 更新批量测试结果列表
+            function updateBatchResultList(groupId) {
+                const group = testGroups.find(g => g.id === groupId);
+                if (!group || !group.result) return;
+
+                let resultItem = document.querySelector(`.test-result-item[data-group-id="${groupId}"]`);
+
+                if (!resultItem) {
+                    resultItem = document.createElement('div');
+                    resultItem.className = 'test-result-item';
+                    resultItem.setAttribute('data-group-id', groupId);
+                    resultItem.innerHTML = `
+                        <div class="result-item-header">
+                            <span class="result-item-name">${group.name}</span>
+                            <span class="result-item-status"></span>
+                        </div>
+                        <div class="result-item-output"></div>
+                    `;
+                    elements.testResultsList.appendChild(resultItem);
                 }
-            });
-            
-            // 实时更新行数统计（输入和预期输出变化时）
-            elements.inputTextarea.addEventListener('input', updateStats);
-            elements.expectedOutputTextarea.addEventListener('input', updateStats); // 新增
-            
+
+                const statusElement = resultItem.querySelector('.result-item-status');
+                const outputElement = resultItem.querySelector('.result-item-output');
+
+                if (group.result.passed) {
+                    statusElement.innerHTML = '<span class="status-passed">✅ 通过</span>';
+                    resultItem.className = 'test-result-item passed';
+                } else {
+                    statusElement.innerHTML = '<span class="status-failed">❌ 失败</span>';
+                    resultItem.className = 'test-result-item failed';
+                    outputElement.textContent = group.result.output;
+                }
+            }
+
+            // 更新批量测试统计
+            function updateBatchStats() {
+                const total = testGroups.length;
+                const passed = testGroups.filter(g => g.result && g.result.passed).length;
+                const failed = total - passed;
+                const rate = total > 0 ? Math.round((passed / total) * 100) : 0;
+
+                elements.totalTests.textContent = total;
+                elements.passedTests.textContent = passed;
+                elements.failedTests.textContent = failed;
+                elements.passRate.textContent = rate + '%';
+            }
+
             // 初始化
             updateStats();
             updateStatus('ready', '准备就绪');
             updateSaveStatus(true);
             setRunning(false);
-            
+
             // 请求文件信息
             vscode.postMessage({ type: 'getFileInfo' });
-            
+
         })();
     </script>
 </body>
+
 </html>
