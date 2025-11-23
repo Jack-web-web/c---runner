@@ -774,7 +774,7 @@ textarea {
     .btn {
         flex: 1;
         justify-content: center;
-        min-width: 120px;
+        min-width: 100px;
     }
     
     .timeout-setting {
